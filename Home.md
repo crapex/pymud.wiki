@@ -1,26 +1,47 @@
 
+
+<markdown>
 # PyMUD - Python原生MUD客户端
 ## QQ交流群：554672580
 ## 写在最前面的话
 
-最早想要自己写MUD客户端的念头，还是在几年前。但前几年事情太多，人太忙，我记得自20年疫情之后，到今年年初就没有再登陆过北侠了。23年春节之后空闲一些，于2023年2月19日重启MUD客户端的计划，5月29日形成第一个发布版（0.05b），目前发布的最新版为0.15c。
+最早想要自己写MUD客户端的念头，还是在几年前。但前几年事情太多，人太忙，我记得自20年疫情之后，到今年年初就没有再登陆过北侠了。23年春节之后空闲一些，于2023年2月19日重启MUD客户端的计划，5月29日形成第一个发布版（0.05b），12月5日发布首个支持pip安装的package版本（0.15），目前发布pip安装的最新版为0.16。
 
-在自己写客户端之前，我主要用过zmud和mushclient两个客户端，北大侠客行一直是用mushclient（玩的那会儿还没有mudlet）。我认为mushclient是一个功能非常强大的客户端，唯一缺点是不支持跨平台。由于工作原因，上班的地方不能上网，手机玩的话，确实没有特别适合的跨平台客户端（tintint++倒是支持，但一直不想重学然后重写我在mushclient里的所有python脚本），加上我是一个程序爱好者，所以决定自己干起，正好在游戏之中学习了。  
+在自己写客户端之前，我主要用过zmud和mushclient两个客户端，北大侠客行一直是用mushclient（玩的那会儿还没有mudlet）。我认为mushclient是一个功能非常强大的客户端，唯一缺点是不支持跨平台。由于工作原因，上班的地方不能上网，手机玩的话，确实没有特别适合的跨平台客户端（tintint++倒是支持，但一直不想重学然后重写我在mushclient里的所有python脚本），加上我是一个程序爱好者，所以决定自己干起，正好在游戏之中学习了。 
 
 因为我要综合平衡工作、生活、写代码、当然还有自己玩，所以整个更新节奏不会很快，但我认为我会一直更新下去的。感谢北大侠客行巫师团队的努力，北侠吸引我玩的动力，也是我不断更新完善客户端的动力!
 
-# 1. 需求、安装与运行  
+# 0. 最近更新
+## 版本0.16.1 (2023-12-11)
++ 问题修复：修复__init__.py中的__all__变量为字符串
++ 功能增加：可以加载自定义Settings。在执行python -m pymud时，会自动从当前目录读取pymud.cfg文件。使用json格式将配置信息写在该文件中即可。支持模块中settings.py里的sessions, client, server, styles, text字段内容。
++ 功能增加：增加全局变量集，可以使用session.setGlobal和session.getGlobal进行访问，以便于跨session通信。也可以使用#global在命令行访问
++ 功能增加：增加变量的持久化，持久化文件保存于当前目录，文件名为session名称.mud，该文件在会话初始化时自动读取，会话断开时自动保存，其他时候使用#save保存。
++ 功能增加：在extras.py中增加DotDict，用于支持字典的.访问方式
++ 功能增加：使用DotDict增加了session有关对象的点访问方式（.）的快捷访问，包括变量vars，全局变量globals，触发器tris，别名alis，命令cmds，定时器timers，gmcp。例如：session.vars.charname，相当于session.getVariable('charname')
++ 功能增加：增加#all命令，可以向当前所有活动会话发送同一消息，例如#all xixi，可以使所有连接的会话都发送emote
++ 功能增加：增加%copy系统变量，当复制后，会将复制内容赋值给%copy变量
++ 功能增加：增加Trigger测试功能，使用#test {msg}在命令行输入后，会如同接收到服务端数据一样引发触发反应，并且会使用[PYMUD TRIGGER TEST]进行信息显示。
++ 功能增加：匹配#test命令和%copy变量使用如下：窗体中复制有关行，然后命令行中输入#test %copy可使用复制的行来测试触发器
++ 功能修改：将原CodeBlock修改为CodeBlock和CodeLine组成，以适应新的#test命令
++ 功能修改：session对命令的输入异步处理函数handle_input_async进行微小调整，以适应#test命令使用
++ 功能修改：退出时未断开session时的提示窗口文字改为红色（原黄色对比度问题，看不清楚）
++ 功能修改：恢复了#help功能，可以在任意会话中使用#help列出所有帮助主题，#help topic可以查看主题详情
++ 功能修改：在#reload重新加载脚本时，保留变量数据
+
+# 1. 需求、安装与运行 
 
 ## 1.1 概述
 PyMUD具有以下特点：
 + 原生Python开发，除prompt-toolkit及其依赖库（wcwidth, pygments, pyperclip)外，不需要其他第三方库支持
-+ 基于控制台的全屏UI界面设计，支持鼠标操作（Android上支持触摸屏操作）
++ 使用原生asyncio库进行网络和事务处理，支持async/await语法的原生异步操作（PyMUD最大特色）
++ 基于控制台的全屏UI界面设计，支持鼠标操作（可触摸设备上支持触摸屏操作）
 + 支持分屏显示，在数据快速滚动的时候，上半屏保持不动，以确保不错过信息
 + 解决了99%情况下，北大侠客行中文对不齐，也就是看不清字符画的问题（因为我没有走遍所有地方，不敢保证100%）
-+ 真正的支持多session会话（也支持鼠标切换会话）
++ 真正的支持多session会话，支持命令和鼠标切换会话
 + 原生支持多种服务器端编码方式，不论是GBK、BIG5、还是UTF-8
 + 支持NWAS、MTTS协商，支持GMCP、MSDP、MSSP协议, MXP待开发。
-+ 一次脚本开发，多平台运行。只要能在该平台上运行python，就可以运行PyMUD客户端
++ 一次脚本开发，多平台运行。只要能在该平台上运行Python，就可以运行PyMUD客户端
 + 脚本所有语法均采用Python原生语法，因此你只要会用Python，就可以自己写脚本，免去了再去学习lua、熟悉各类APP的使用的难处
 + Python拥有极为强大的文字处理能力，用于处理文本的MUD最为合适
 + Python拥有极为丰富的第三方库，能支持的第三方库，就能在PyMUD中支持
@@ -29,53 +50,48 @@ PyMUD具有以下特点：
 ## 1.2 环境需求
 PyMUD是一个原生基于Python语言的MUD客户端，因此最基本的环境是Python环境而非操作系统环境。理论上，只要你的操作系统下可以运行Python，就可以运行PyMUD。另外，本客户端的UI设计是基于控制台的，因此也不需要有图形环境的支持。
 
-- 操作系统需求：不限，能运行Python是必要条件。  
-
-- 版本需求：0.15b 要求>=3.10（部分声明使用了仅3.10开始支持的语法），0.15c 要求 >=3.7(已测试3.7.9,更旧的版本不确定能否使用，请自行尝试），32位/64位随意，但建议用64位版，可以支持4G以上的内存访问
-
-- 包需求：prompt-toolkit 3.0（代码在 https://github.com/prompt-toolkit/python-prompt-toolkit ), 以及由prompt-toolkit所依赖的wcwidth、pygment、pyperclip
+- 操作系统需求：不限，能运行Python是必要条件。 
+- 版本需求：要求 >=3.7(已测试3.7.9,更旧的版本不确定能否使用，请自行尝试），32位/64位随意，但建议用64位版，可以支持4G以上的内存访问
+- 支持库需求：prompt-toolkit 3.0（代码在 https://github.com/prompt-toolkit/python-prompt-toolkit ), 以及由prompt-toolkit所依赖的wcwidth、pygment、pyperclip
 
 ## 1.3 安装
 
 - 安装Python，这个就不讲了。如果不会python语言可以学，如果不会任何编程语言，用这个客户端可能还是有点难度。所以假设用户是会python的
+- 安装PyMUD程序本体：可以直接使用pip命令安装或更新。所需的支持库会自动安装
+```
+pip install pymud
+pip install --upgrade pymud
+```
 
-- 安装支持包，pip安装即可, pip install prompt-toolkit pyperclip。理论上wcwidth和pygment包在安装prompt-toolkit时会自动安装（因为是依赖项）,如果没有就自行安装。pyperclip是跨平台剪贴板的处理包，prompt-toolkit中默认使用了自己的InMemoryClipboard，但这个只能在程序内部复制，所以我使用了pyperclip，可以在操作系统中的程序间复制（此处备注：经测试，在华为鸿蒙系统的termux下，pyperclip包无法复制，因此在手机上的复制，请直接使用termux的复制功能）
-
-- 获取PyMUD程序本体：可以直接使用git从github上clone。命令行执行 git clone https://github.com/crapex/pymud.git 也可以从github页面下载release版本。
 
 ## 1.4 运行
 
-在命令行下，PyMUD目录内，直接运行python pymud.py即可。linux下有时候python链接到python2，此时需要执行python3 pymud.py即可。
+使用pip安装的pymud，可以直接通过包名（pymud）运行，也可以通过标准模块调用语法：python -m pymud调用模块执行。
+```
+pymud
+```
 
-# 2. 目录文件结构及主要内容
+或：
 
-git clone/论坛下载下来的程序本体一共10个文件（0.10b版），一个文件夹。
+```
+python -m pymud
+```
 
-其中，screen_shot文件夹，是我在windows、ubuntu、以及华为手机（鸿蒙3.0）下的运行截图； LICENSE是GNU GPL V3协议；README.md是说明文件，都不是程序本体内容。
+# 2. 主要文件
 
-- settings.py 程序应用的配置文件（如何配置将在后面详述）
-
-- pymud.py 主入口对象，PyMudApplication的实现，主要处理界面、菜单、快捷键、鼠标、会话管理等功能；
-
-- extras.py 对prompt-toolkit库里某些类的继承修改，以适应东方字符的宽度、北大侠客行字符对齐、鼠标操作、显示的分屏处理等；
-
+- settings.py 程序应用的配置文件。为支持包运行，可以通过本地目录的pymud.cfg文件覆盖settings.py的配置（后面详述）
+- pymud.py 主入口对象，PyMudApp的实现，主要处理界面、菜单、快捷键、鼠标、会话管理等功能；
+- extras.py 对prompt-toolkit库里某些类的继承修改，以适应东方字符的宽度、北大侠客行字符对齐、鼠标操作、显示的分屏处理等；额外点访问支持的字典类型定义等；
 - dialogs.py 调用的各种对话框的实现（ui界面内容）
-
 - protocol.py 处理Telnet协议，以及MUD的各种扩展协议（如MTTS、GMCP等）
-
 - session.py 会话管理对象，每一个会话，就是一个角色的世界，所有会话处理，包括与protocol之间的交互、触发器、别名、变量等的处理均在此实现
-
 - objects.py MUD基本对象，触发器、别名、定时器、命令等的实现类
-
 - pkuxkx.py 这个文件不是程序的组成部分，只是使用pymud写的角色脚本的一个示例（如何写脚本将在后面详述）
 
 # 3. 主要界面和操作
 
 ## 3.1 主要界面
 下图是主要界面，用1-7标注出7个主要内容，含义如下：
-
-![PYMUD界面](https://github.com/crapex/pymud/blob/main/pymud_ui.png?raw=true)
-
 
 1. 菜单栏，可以鼠标操作（手机上是触控），目前只有3个1级菜单
 2. 多会话的显示和切换标签。多个会话时，每一个会话的名称会在此处，灰底亮字的是当前会话。颜色为绿色的表示当前会话处于连接状态，未处于连接状态的为白色（灰色）。可以直接单击会话名称切换会话。键盘的话，Ctrl+左右箭头可以切换
@@ -85,9 +101,13 @@ git clone/论坛下载下来的程序本体一共10个文件（0.10b版），一
 6. 状态栏，显示状态信息，目前只有会话切换、复制内容的信息会显示，可以通过app.set_status来设置显示的文字
 7. 状态栏（右），显示连接状态和连接时间。因为基于控制台的ui不是时刻刷新，因此链接的时间有时会滞后显示，看上去就是秒在跳动，不影响时间记录。
 
+</markdown>
 
+![](https://pkuxkx.net/wiki/_media/tools/pymud_ui.png)
+
+<markdown>
 ## 3.2 会话与连接管理
-连接到服务器有以下三种方式：
+连接到服务器有以下四种方式：
 + 使用“世界”->“创建新会话菜单”。如果是连接北侠，修改会话名称为你想要的即可（不改也可以连接）。
 + 使用命令行命令：在命令行内输入：
 ```
@@ -108,8 +128,8 @@ git clone/论坛下载下来的程序本体一共10个文件（0.10b版），一
             "autologin" : "{0};{1}",                                  # 自动登录命令，此处{0}、{1}是两个参数，实际运用时会自动指代下面的角色id和密码进行替换。分号指示两次命令输入。当不使用自动登录时，该参数可以设置为None，或空字符串""
             "default_script": "pkuxkx",                               # 角色登录后默认加载的脚本（省略.py扩展名）。此处指默认加载当前目录下的pkuxkx.py文件
             "chars" : {
-                "newstart" : ("newstart", "mypassword"),              # 创建的角色菜单，会话名、角色ID、角色密码
-                "your_session" : ("char_id", "char_pass"),            # 可保存多个角色，使用,隔开，即在字典中使用多个key。
+                "newstart" : ["newstart", "mypassword"],              # 创建的角色菜单，会话名、角色ID、角色密码
+                "your_session"  :["char_id", "char_pass"],            # 可保存多个角色，使用,隔开，即在字典中使用多个key。
             }
         },
         "evennia" : {                                                 # 也可以创建多个服务器的菜单，按规则依次填写即可。
@@ -124,6 +144,34 @@ git clone/论坛下载下来的程序本体一共10个文件（0.10b版），一
         }
     }
 ```
++ 在当前目录下新建pymud.cfg文件，并使用json格式按settings.py中样式覆盖sessions等部分，也可以覆盖settings.py中的其他设置。如（注：此处json文件不支持注释）：
+
+```
+ {
+    "client" : {           
+        "status_height"     : 4,         
+        "interval"          : 10,                    
+        "auto_connect"      : 1,       
+        "echo_input"        : 0,      
+        "status_display"    : 1
+    },
+
+    "sessions": {
+        "pkuxkx" : {
+            "host" : "mud.pkuxkx.net",
+            "port" : "8081",
+            "encoding" : "utf8",
+            "autologin" : "{0};{1}",
+            "default_script": "myscript",
+            "chars" : {
+                "newstart" : ["newstart", "password"],
+                "your_session" : ["char_id", "password"]
+            }
+        }
+    }
+ }
+```
+
 + 可以支持同时打开多个会话，此时在顶部中央会显示不同的会话名称和当前会话。可以使用鼠标切换会话，或者使用快捷键Ctrl+左右箭头实现会话向左和向右切换。
 + 当使用quit命令退出北侠账号、或者由于网络异常，或者操作菜单“会话”->“断开连接”后，服务器会断开连接，但此时会话窗口并不会关闭。在这种情况下，可以使用命令#connect（或缩写#con）重新连接到服务器。也可以使用菜单“会话”->“连接/重新连接到服务器”执行同样功能。
 + 关闭会话窗口可以使用#close命令。也可以使用菜单“会话”->“关闭当前会话”进行关闭。
@@ -131,9 +179,9 @@ git clone/论坛下载下来的程序本体一共10个文件（0.10b版），一
 </markdown>
 <markdown>
 # 4. 脚本
-## 4.1 知识基础（劝退版）
+## 4.1 知识基础
 PyMUD是一个基于控制台UI的MUD客户端，因此不能像zmud/mushclient/mudlet等客户端那样，在窗口中添加触发、别名等内容，所有上述实现都依赖脚本。又因为是Python语言实现，因此也支持Python语言实现。
-##### 要能在PyMUD中实现初级脚本功能，掌握以下知识和概念是前提：
+##### 要能在PyMUD中实现初级脚本功能，首先要掌握以下知识和概念：
 
 - Python基本语法与内置类型；
 - 面向对象开发（OOP）的核心概念：封装、继承与多态；
@@ -148,8 +196,7 @@ PyMUD是一个基于控制台UI的MUD客户端，因此不能像zmud/mushclient/
 ##### 如对PyMUD有兴趣，请自行学习上述内容
 
 ## 4.2 创建脚本
-PyMUD使用#load命令加载脚本文件，调用了importlib库的import_module方法。除此之外，为了满足会话的使用要求，对脚本文件还有以下约定：
-- 加载的脚本文件中，必须有一个命名为：Configuration的类，构造函数必须接受一个Session类型的参数（传递的是当前会话）。
+PyMUD使用#load命令加载脚本文件，调用了importlib库的import_module方法。除此之外，为了满足会话的使用要求，加载的脚本文件中，必须有一个命名为：Configuration的类，构造函数必须接受一个Session类型的参数（传递的是当前会话）。
 
 一个可加载的基本的脚本文件内容参考如下：
 
@@ -159,7 +206,54 @@ class Configuration:
         self.session = session
 ```
 
-## 4.3 内置对象
+
+## 4.3 内置基本操作
+
+### 4.3.1 内置命令（#开头的）
+PyMUD接受在命令行使用命令进行交互。PyMUD内置命令均使用#开头。目前支持以下命令：
+
+|命令|简介|示例|
+|--|--|--|
+|help|获取帮助|. #help, #help session|
+|exit|退出app||
+|close|关闭当前会话||
+|session|创建新会话|. #session mysession mud.pkuxkx.net 8080 gbk|
+|{session_name}|可以直接使用会话名加#，将该会话切换为当前会话|. #mysession|
+|{num}|重复num次向mud服务器发送命令|. #3 get b1a from jin nang|
+|all|向所有活动的会话发送同样的命令|. #all quit|
+|connect, con|连接或重新连接一个断开状态的会话|. #con|
+|info|在当前会话中输出一行蓝色的信息|. #info this is an information|
+|warning|在当前会话中输出一行黄色的信息||
+|error|在当前会话中输出一行红色的信息||
+|clear, cls|清除当前会话中的所有文本缓存||
+|load|加载制定脚本文件，省略.py扩展名|. #load myscript|
+|reload|重新加载脚本文件，为了修改脚本后快速加载||
+|alias, ali|别名命令，详见#help alias||
+|trigger, tri|触发器命令，详见#help trigger||
+|gmcp|gmcp命令，详见#help gmcp||
+|command, cmd|命令命令，详见#help command||
+|timer, ti|定时器命令，详见#help timer|
+|variable, var|变量命令，详见#help variable||
+|global|全局变量命令||
+|test|测试触发器命令，后面的内容会发送到触发器测试环境，会执行触发|. #test %copy|
+|wait, wa|延时命令，用于单行多命令输入，或者SimpleTrigger等其中，延时指定ms数|xixi;#wa 1000;haha|
+|message, mess|消息命令，产生一个弹出窗口，显示指定消息|. #mess %line|
+|gag|隐藏当前行，用于触发器中|. #gag|
+|replace|替换当前行显示，用于触发器中|. #replace %line-[这是增加的内容]|
+|repeat, #rep|重复输出上一次的命令||
+|save|将当前会话变量保存到文件，即时生效||
+
+### 4.3.2 内置变量（%开头的）
+内置变量以%开头，可以在触发器命令中直接使用变量名进行访问，例如“#mess %line”。PyMUD的会话支持以下内置变量：
+
+|变量|含义|
+|--|--|
+|%line|当前行内容（纯文本）|
+|%raw|当前行信息（带有ANSI字符的原始格式）|
+|%copy|当复制内容后，复制内容信息|
+|%1~%9|别名、触发器的正则捕获内容|
+
+### 4.3.3 内置对象
 脚本中所需使用的有关基本对象已经内置在objects.py中，可以直接import使用。基本对象含义如下：
 
 |类型|简介|用途|
@@ -169,16 +263,19 @@ class Configuration:
 |Timer|定时器的基本类型|可以用来实现基本/复杂定时器，必须全代码实现|
 |SimpleAlias|简单别名|可以使用mud命令和脚本而非代码的方法来实现的别名，类似zmud别名|
 |SimpleTrigger|简单触发器|可以使用mud命令和脚本而非代码的方法来实现的触发器，类似zmud触发器|
-|SimpleTimer|简单定时器|可以使用mud命令和脚本而非代码的方法来实现的定时器，类似zmud定时器（注：0.12b版增加）|
+|SimpleTimer|简单定时器|可以使用mud命令和脚本而非代码的方法来实现的定时器，类似zmud定时器|
 |Command|命令的基本类型|命令是PyMUD的一大原创特色，在高级脚本中会详细讲到|
 |SimpleCommand|简单命令|命令是PyMUD的一大原创特色，在高级脚本中会详细讲到|
 |GMCPTrigger|GMCP触发器|专门用于处理MUD服务器GMCP数据，操作方法类似于触发器|
+|CodeBlock|可以运行的代码块|用于SimpleTrigger、SimpleAlias、SimpleTimer以及命令行输入处理的模块|
 
 在脚本中要使用上述类型的import：
 ```Python
-from objects import Alias, Trigger, Timer, SimpleTrigger, SimpleAlias, SimpleTimer, Command, SimpleCommand, GMCPTrigger
+from pymud import Alias, Trigger, Timer, SimpleTrigger, SimpleAlias, SimpleTimer, Command, SimpleCommand, GMCPTrigger
 ```
-## 4.4 Session类型的常用方法
+
+## 4.4 Session类型
+
 与MUD服务器的所有交互操作，均由Session类所实现，因此，其与服务器的交互方法是编写脚本所需要的必要内容。Session类的常用方法如下。
 
 |方法名称|参数:类型|返回值|简介|
@@ -205,14 +302,33 @@ from objects import Alias, Trigger, Timer, SimpleTrigger, SimpleAlias, SimpleTim
 |addGMCPs|gmcp:dict|None|添加一组GMCPTrigger对象|
 |addGMCP|gmcp:GMCPTrigger|None|添加一个GMCPTrigger|
 |delGMCP|gmcp:str|None|删除id为gmcp的GMCPTrigger|
-|setVariable|name:str,value|None|设置（或新增）一个变量，变量名为name，值为value（注：value可以为任意Python类型）|
+|setVariable|name:str,value|None|设置（或新增）一个变量，变量名为name，值为value|
 |setVariables|names,value|None|设置（或新增）一组变量，变量名为names(元组或列表），值为values（元组或列表）|
 |updateVariables|kvdict:dict|None|更新一组变量，与setVariables的区别为，接受的参数为dict键值对|
 |getVariable|name:str,default=None|任意类型|获取名为name的变量值，当name不存在时，返回default|
 |getVariables|names|tuple|获取names列表中所有的变量值。对每一个，当name不存在时，获取内容为None值|
+|setGlobal|name:str,value|None|设置（或新增）一个全局变量，变量名为name，值为value（全局变量是可以跨session进行访问的变量）|
+|getGlobal|name:str,default=None|任意类型|获取名为name的全局变量值，当name不存在时，返回default|
+|replace|newstr:str|None|在触发器中使用，将会话中当前行的显示内容修改为newstr。使用replace可以在触发器时将额外信息增加到当前行中|
 |info|msg,title,style|None|向Session窗体中输出一串信息，会以[title] msg的形式输出，title默认PYMUD INFO，颜色(style指定)默认绿色|
 |warning|msg,title,style|None|向Session窗体中输出一串信息，会以[title] msg的形式输出，title默认PYMUD WARNING，颜色(style指定)默认黄色|
 |error|msg,title,style|None|向Session窗体中输出一串信息，会以[title] msg的形式输出，title默认PYMUD ERROR，颜色(style指定)默认红色|
+
+Session类型有部分直接访问的属性，如下表
+
+|属性名称|简介|
+|-|-|
+|connected|bool类型，指示会话连接状态|
+|duration|float类型，返回服务器端连接的时间，以秒为单位|
+|status_maker|引用类型，指向状态栏显示的函数或字符串|
+|vars|variable变量的点访问器。即可以使用session.vars.neili直接访问名为neili的变量。下同|
+|globals|全局变量的点访问器|
+|tris|触发器的点访问器|
+|alis|别名的点访问器|
+|cmds|命令的点访问器|
+|timers|定时器的点访问器|
+|gmcp|gmcp的点访问器|
+
 
 ## 4.5 触发器（基础版）
 ### 4.5.1 触发器入门
@@ -271,8 +387,8 @@ def ontri_webpage(self, name, line, wildcards):
 例如，在set hpbrief long的情况下，hpbrief显示三行内容。此时进行多行触发（3行），并将触发中获取的参数值保存到variable变量中：
 ```Python
 HP_KEYS = (
-        "exp", "pot", "maxneili", "neili", "maxjingli", "jingli", 
-        "maxqi", "effqi", "qi", "maxjing", "effjing", "jing", 
+        "exp", "pot", "maxneili", "neili", "maxjingli", "jingli",
+        "maxqi", "effqi", "qi", "maxjing", "effjing", "jing",
         "zhenqi", "zhenyuan", "food", "water", "fighting", "busy"
         )
 def initTriggers(self):
@@ -581,7 +697,7 @@ class Command:
                         self.session.writeline(step)
 
                         # 使用循环控制步数
-                        while cnt > 0:                                                                       
+                        while cnt > 0:                                                                      
                             cnt = cnt - 1
                             await self.tri_room.triggered()                            # 等待房间名被触发cnt次
 
@@ -634,7 +750,7 @@ class CmdDazuoto(Command):
         self._triggers["tri_dz_finish"] = self.tri_dz_finish    = Trigger(self.session, r'^[> ]*你现在内力接近圆满状态。', id = "tri_dz_finish", group = "dazuoto")
         self._triggers["tri_dz_dz"]     = self.tri_dz_dz        = Trigger(self.session, r'^[> ]*你将运转于全身经脉间的内息收回丹田，深深吸了口气，站了起来。|^[> ]*你的内力增加了！！', id = "tri_dz_dz", group = "dazuoto")
 
-        self.session.addTriggers(self._triggers)    
+        self.session.addTriggers(self._triggers)   
 
     def stop(self):
         self.tri_dz_done.enabled = False
@@ -652,7 +768,7 @@ class CmdDazuoto(Command):
 
         self._dazuo_point = (self._force_level - 5) // 10
         if self._dazuo_point < 10:  self._dazuo_point = 10
-        
+       
         await self._cmdHpbrief.execute("hpbrief")
 
         neili = int(self.session.getVariable("neili", 0))
@@ -679,7 +795,7 @@ class CmdDazuoto(Command):
             if self._halted:
                 self.info("打坐任务已被手动中止。", '打坐')
                 break
-    
+   
             waited_tris = []
             waited_tris.append(self.create_task(self.tri_dz_done.triggered()))
             waited_tris.append(self.create_task(self.tri_dz_noqi.triggered()))
@@ -702,7 +818,7 @@ class CmdDazuoto(Command):
             if len(tasks_done) == 1:
                 task = tasks_done[0]
                 _, name, _, _ = task.result()
-                
+               
                 if name in (self.tri_dz_done.id, self.tri_dz_dz.id):
                     if (to == "always"):
                         dazuo_times += 1
@@ -792,7 +908,7 @@ class CmdDazuoto(Command):
 
                     elif not param or param == "max":
                         return await self.dazuo_to("max")
-                    
+                   
 
         except Exception as e:
             self.error(f"异步执行中遇到异常, {e}, 类型为 {type(e)}")
@@ -840,8 +956,8 @@ class GMCP():
         self._gmcps = {}
         self.session = session
         self._gmcps['GMCP.Status'] = GMCPTrigger(self.session, r"GMCP.Status", onSuccess = self.GMCP_Status)
-        self.session.addGMCPs(self._gmcps) 
-    
+        self.session.addGMCPs(self._gmcps)
+   
     def GMCP_Status(self, name, values):
         Status_list = {}
         if isinstance(values, str):
@@ -881,12 +997,12 @@ class GMCP():
                         potential_add = f'+{potential_add}'
                     else:
                         potential_add = str(potential_add)
-                    self.session.setVariable('potential_add',potential_add)                
+                    self.session.setVariable('potential_add',potential_add)               
             for i in Status_list:
                 self.session.setVariable(i, Status_list[i])
         else:
             # self.session.info(Status_list,'暂不添加')
-            pass   
+            pass  
 ```
 
 
@@ -932,7 +1048,7 @@ class Configuration:
         formatted_list.append((Settings.styles["value"], "{}".format(self.session.getVariable('deposit'))))
         formatted_list.append(("", " "))
         formatted_list.append((Settings.styles["title"], "【食物】"))
-        
+       
         food = int(self.session.getVariable('food', '0'))
         if food < 100:
             style = Settings.styles["red"]
@@ -1007,7 +1123,7 @@ class Configuration:
             elif int(jingli) < 0.8 * int(maxjingli):
                 style = Settings.styles["yellow"]
             elif int(jingli) < 1.2 * int(maxjingli):
-                style = Settings.styles["green"]   
+                style = Settings.styles["green"]  
             else:
                 style = Settings.styles["skyblue"]
             formatted_list.append((style, "{0} / {1}[{2:3.0f}%]".format(jingli, maxjingli, 100.0*float(jingli)/float(maxjingli))))
@@ -1019,7 +1135,7 @@ class Configuration:
             elif int(neili) < 0.8 * int(maxneili):
                 style = Settings.styles["yellow"]
             elif int(neili) < 1.2 * int(maxneili):
-                style = Settings.styles["green"]   
+                style = Settings.styles["green"]  
             else:
                 style = Settings.styles["skyblue"]
             formatted_list.append((style, "{0} / {1}[{2:3.0f}%]".format(neili, maxneili, 100.0*float(neili)/float(maxneili))))
@@ -1048,9 +1164,12 @@ class Configuration:
 
                 formatted_list.append((Settings.styles["link"], f"{dir}: {link.city} {link.name}({link.linkto})", functools.partial(go_direction, dir_cmd)))
                 formatted_list.append(("", " "))
-        
+       
         return formatted_list
 ```
 
+
+
+</markdown>
 
 
